@@ -1,0 +1,138 @@
+[
+  {
+    "key": {
+      "kt": "account",
+      "pk": "acct-7"
+    },
+    "events": {
+      "created": {
+        "at": "2026-11-02T09:15:00.000Z"
+      },
+      "updated": {
+        "at": "2026-11-02T09:15:00.000Z"
+      },
+      "deleted": {
+        "at": null
+      }
+    },
+    "label": "Travel"
+  },
+  {
+    "key": {
+      "kt": "statement",
+      "pk": "2026-11",
+      "loc": [
+        {
+          "kt": "account",
+          "lk": "acct-7"
+        }
+      ]
+    },
+    "events": {
+      "created": {
+        "at": "2026-11-02T09:15:00.000Z"
+      },
+      "updated": {
+        "at": "2026-11-02T09:15:00.000Z"
+      },
+      "deleted": {
+        "at": null
+      }
+    },
+    "status": "open"
+  },
+  {
+    "key": {
+      "kt": "entry",
+      "pk": 0,
+      "loc": [
+        {
+          "kt": "statement",
+          "lk": "2026-11"
+        },
+        {
+          "kt": "account",
+          "lk": "acct-7"
+        }
+      ]
+    },
+    "events": {
+      "created": {
+        "at": "2026-11-02T09:15:00.000Z"
+      },
+      "updated": {
+        "at": "2026-11-02T09:15:00.000Z"
+      },
+      "deleted": {
+        "at": null
+      }
+    },
+    "amountMinor": -1250,
+    "currency": "USD",
+    "category": "books",
+    "refs": {
+      "merchant": {
+        "key": {
+          "kt": "merchant",
+          "pk": "m-9"
+        }
+      }
+    }
+  },
+  {
+    "key": {
+      "kt": "entry",
+      "pk": 1,
+      "loc": [
+        {
+          "kt": "statement",
+          "lk": "2026-11"
+        },
+        {
+          "kt": "account",
+          "lk": "acct-7"
+        }
+      ]
+    },
+    "events": {
+      "created": {
+        "at": "2026-11-02T09:15:00.000Z"
+      },
+      "updated": {
+        "at": "2026-11-02T09:15:00.000Z"
+      },
+      "deleted": {
+        "at": null
+      }
+    },
+    "amountMinor": -2300,
+    "currency": "USD",
+    "category": "maps",
+    "refs": {
+      "merchant": {
+        "key": {
+          "kt": "merchant",
+          "pk": "m-9"
+        }
+      }
+    }
+  },
+  {
+    "key": {
+      "kt": "merchant",
+      "pk": "m-9"
+    },
+    "events": {
+      "created": {
+        "at": "2026-11-02T09:15:00.000Z"
+      },
+      "updated": {
+        "at": "2026-11-02T09:15:00.000Z"
+      },
+      "deleted": {
+        "at": null
+      }
+    },
+    "name": "North Pier Books"
+  }
+]

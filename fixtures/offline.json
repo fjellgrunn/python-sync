@@ -1,0 +1,132 @@
+{
+  "record": {
+    "key": {
+      "kt": "registration",
+      "pk": 0,
+      "loc": [
+        {
+          "kt": "season",
+          "lk": "2026"
+        },
+        {
+          "kt": "team",
+          "lk": "harbor"
+        }
+      ]
+    },
+    "events": {
+      "created": {
+        "at": "2026-04-01T09:00:00.000Z"
+      },
+      "updated": {
+        "at": "2026-04-01T09:00:00.000Z"
+      },
+      "deleted": {
+        "at": null
+      }
+    },
+    "refs": {
+      "player": {
+        "key": {
+          "kt": "player",
+          "pk": "p7"
+        }
+      }
+    },
+    "shirt": 7,
+    "position": "Forward",
+    "start": "2026-04-01T09:00:00.000Z",
+    "end": null
+  },
+  "grant": {
+    "actor": "coach-1",
+    "scope": "demo/harbor",
+    "key": {
+      "kt": "registration",
+      "pk": 0,
+      "loc": [
+        {
+          "kt": "season",
+          "lk": "2026"
+        },
+        {
+          "kt": "team",
+          "lk": "harbor"
+        }
+      ]
+    },
+    "view": "roster",
+    "writable": [
+      "shirt",
+      "position"
+    ]
+  },
+  "steps": [
+    {
+      "base": 1,
+      "id": "edit-1",
+      "changes": {
+        "shirt": 11
+      },
+      "status": "applied",
+      "revision": 2
+    },
+    {
+      "base": 1,
+      "id": "edit-1",
+      "changes": {
+        "shirt": 11
+      },
+      "status": "applied",
+      "revision": 2,
+      "replay": true
+    },
+    {
+      "base": 1,
+      "id": "edit-2",
+      "changes": {
+        "position": "Wing"
+      },
+      "status": "conflict",
+      "revision": 2
+    },
+    {
+      "base": 1,
+      "id": "edit-3",
+      "changes": {
+        "position": "Wing"
+      },
+      "status": "applied",
+      "revision": 3,
+      "mode": "disjoint"
+    },
+    {
+      "base": 3,
+      "id": "edit-4",
+      "changes": {
+        "shirt": 7
+      },
+      "status": "applied",
+      "revision": 4
+    },
+    {
+      "base": 1,
+      "id": "edit-5",
+      "changes": {
+        "shirt": 10
+      },
+      "status": "conflict",
+      "revision": 4,
+      "mode": "disjoint"
+    },
+    {
+      "base": 4,
+      "id": "edit-6",
+      "changes": {
+        "shirt": 7
+      },
+      "status": "unchanged",
+      "revision": 4
+    }
+  ]
+}

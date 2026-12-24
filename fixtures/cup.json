@@ -1,0 +1,119 @@
+{
+  "format": "fjell.domain/1",
+  "name": "Cup",
+  "version": 1,
+  "items": {
+    "team": {
+      "id": "string",
+      "parents": [],
+      "fields": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "refs": {},
+      "views": {}
+    },
+    "player": {
+      "id": "string",
+      "parents": [],
+      "fields": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "refs": {},
+      "views": {
+        "directory": [
+          "name"
+        ]
+      }
+    },
+    "season": {
+      "id": "string",
+      "parents": [
+        "team"
+      ],
+      "fields": {
+        "division": {
+          "type": "string"
+        }
+      },
+      "refs": {},
+      "views": {}
+    },
+    "registration": {
+      "id": "integer",
+      "parents": [
+        "season",
+        "team"
+      ],
+      "fields": {
+        "shirt": {
+          "type": "integer",
+          "min": 1,
+          "max": 99
+        },
+        "position": {
+          "type": "string"
+        },
+        "start": {
+          "type": "string"
+        },
+        "end": {
+          "type": "string",
+          "nullable": true
+        }
+      },
+      "refs": {
+        "player": "player"
+      },
+      "views": {
+        "roster": [
+          "shirt",
+          "position"
+        ]
+      }
+    },
+    "match": {
+      "id": "string",
+      "parents": [],
+      "fields": {
+        "kickoff": {
+          "type": "string"
+        }
+      },
+      "refs": {
+        "home": "team",
+        "away": "team"
+      },
+      "views": {}
+    },
+    "appearance": {
+      "id": "integer",
+      "parents": [
+        "match"
+      ],
+      "fields": {
+        "shirt": {
+          "type": "integer",
+          "min": 1,
+          "max": 99
+        },
+        "goals": {
+          "type": "integer",
+          "min": 0
+        }
+      },
+      "refs": {
+        "registration": "registration"
+      },
+      "views": {
+        "report": [
+          "shirt",
+          "goals"
+        ]
+      }
+    }
+  }
+}

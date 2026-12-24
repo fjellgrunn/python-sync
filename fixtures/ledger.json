@@ -1,0 +1,69 @@
+{
+  "format": "fjell.domain/1",
+  "name": "Ledger",
+  "version": 1,
+  "items": {
+    "account": {
+      "id": "string",
+      "parents": [],
+      "fields": {
+        "label": {
+          "type": "string"
+        }
+      },
+      "refs": {},
+      "views": {}
+    },
+    "merchant": {
+      "id": "string",
+      "parents": [],
+      "fields": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "refs": {},
+      "views": {}
+    },
+    "statement": {
+      "id": "string",
+      "parents": [
+        "account"
+      ],
+      "fields": {
+        "status": {
+          "type": "string"
+        }
+      },
+      "refs": {},
+      "views": {}
+    },
+    "entry": {
+      "id": "integer",
+      "parents": [
+        "statement",
+        "account"
+      ],
+      "fields": {
+        "amountMinor": {
+          "type": "integer"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        }
+      },
+      "refs": {
+        "merchant": "merchant"
+      },
+      "views": {
+        "summary": [
+          "amountMinor",
+          "currency"
+        ]
+      }
+    }
+  }
+}
