@@ -11,7 +11,7 @@ readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 dependencies = [
-  "fjell-schema @ git+https://github.com/fjellgrunn/python-schema@a0b357609c2d745feeb61d999adf8cf3766324e4",
+  "fjell-schema @ git+https://github.com/fjellgrunn/python-schema@3af032b96839d52d0dbe310c178dacd2b6f655f7",
 ]
 
 [project.urls]
