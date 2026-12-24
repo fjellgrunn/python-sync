@@ -5,7 +5,7 @@ A server rechecks the grant, chooses the revision, rejects stale changes and
 remembers the outcome of each operation. The same [offline sequence](fixtures/offline.json)
 is tested in all three languages.
 
-**Source preview** · [Specification](https://github.com/fjellgrunn/specification) · [Conformance](https://github.com/fjellgrunn/conformance) · [Playbook](docs/playbooks.md) · [Agent guide](AGENTS.md) · [TypeScript](https://github.com/fjellgrunn/sync) · [Rust](https://github.com/fjellgrunn/rust-sync)
+**Source release 0.1.0** · [Specification](https://github.com/fjellgrunn/specification) · [Conformance](https://github.com/fjellgrunn/conformance) · [Playbook](docs/playbooks.md) · [Agent guide](AGENTS.md) · [TypeScript](https://github.com/fjellgrunn/sync) · [Rust](https://github.com/fjellgrunn/rust-sync)
 
 ## Run locally
 
@@ -66,11 +66,20 @@ allow reparenting, creation, deletion, reference changes or cross-record
 transactions. Caller-provided timestamps use the profile's millisecond UTC
 format. Bound operations and bytes. Each authority keeps up to 4096 receipts,
 including no-ops and conflicts. At capacity new operations fail closed.
+Keep the complete ordered journal. The server checks its operation IDs,
+scope, edit fields, outcome shape and revision sequence before checkout or
+replay. On `STATE` stop and investigate the stored history. Recover from a
+verified backup. Do not reset the authority or drop a damaged receipt.
+These consistency checks cannot authenticate an untrusted journal.
+
 No automatic eviction, network delivery, background retry or device storage
 is assumed. Design retention and migration before deploying a durable service.
 
 [SQLite authority](https://github.com/fjellgrunn/python-sync/blob/main/src/fjell_sync/sqlite.py)
 shows the transaction boundary, including a durable reply on reconnect.
+It reads both legacy `1.0` and canonical `1` domain version keys, preserves
+the stored key for updates and rejects a database containing both forms for
+one authority. Inspect both histories separately before reconciling them.
 
 
 

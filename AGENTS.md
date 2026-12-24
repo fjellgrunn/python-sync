@@ -1,6 +1,6 @@
 # Working on python-sync
 
-Reconcile disconnected edits with authoritative revisions and explicit conflicts. This is a source preview. Read the [README](README.md) and
+Reconcile disconnected edits with authoritative revisions and explicit conflicts. This is a source release. Read the [README](README.md) and
 [playbook](docs/playbooks.md). Use only local synthetic data for checks.
 A projection is insufficient for a replacement. Preserve typed IDs, including
 zero, immediate-parent-first containment and independent references. Never

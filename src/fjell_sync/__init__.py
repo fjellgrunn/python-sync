@@ -4,7 +4,7 @@ import re
 from copy import deepcopy
 from typing import Any
 
-from fjell_schema import Record, identity, item, key, patch, project
+from fjell_schema import Invalid, Record, identity, item, key, patch, project
 
 _BASE = {"format", "domain", "scope", "version", "revision"}
 
@@ -54,6 +54,83 @@ def start(d: Record, scope: str, raw: Any) -> Record:
     }
 
 
+def _journal(d: Record, s: Record, views: Record) -> None:
+    """Verify saved outcomes against the ordered edits before a checkout or retry."""
+    revision = 1
+    confirmed: Record = {}
+    witnessed: set[str] = set()
+    seen: set[tuple[str, str]] = set()
+    for r in s["receipts"]:
+        _check(
+            isinstance(r, dict)
+            and r.keys() == {"actor", "edit", "outcome"}
+            and _token(r["actor"]),
+            "STATE",
+        )
+        e, o = r["edit"], r["outcome"]
+        _check(
+            isinstance(e, dict)
+            and e.keys() == _BASE | {"id", "key", "view", "changes"}
+            and e["format"] == "fjell.edit/1"
+            and _token(e["id"])
+            and _positive(e["revision"])
+            and e["revision"] <= revision
+            and e["domain"] == s["domain"]
+            and e["scope"] == s["scope"]
+            and _positive(e["version"])
+            and e["version"] == s["version"]
+            and isinstance(e["view"], str)
+            and e["view"] in views
+            and isinstance(e["changes"], dict),
+            "STATE",
+        )
+        op = (r["actor"], e["id"])
+        _check(op not in seen, "STATE")
+        seen.add(op)
+        try:
+            _check(identity(e["key"]) == identity(s["record"]["key"]), "STATE")
+            patch(d, s["record"], e["changes"], views[e["view"]])
+        except Invalid:
+            raise SyncError("STATE") from None
+        _check(
+            isinstance(o, dict)
+            and o.keys() == {"status", "revision", "conflicts", "invalidated"}
+            and _fields(o["conflicts"], list(e["changes"]))
+            and _fields(o["invalidated"], list(views)),
+            "STATE",
+        )
+        if o["status"] == "applied":
+            _check(not o["conflicts"] and e["view"] in o["invalidated"], "STATE")
+            revision += 1
+        else:
+            _check(
+                not o["invalidated"]
+                and (
+                    (o["status"] == "conflict" and o["conflicts"] and e["revision"] < revision)
+                    or (o["status"] == "unchanged" and not o["conflicts"])
+                ),
+                "STATE",
+            )
+        if o["status"] != "conflict":
+            for field, value in e["changes"].items():
+                marker = s["changed"][field]
+                if o["status"] == "unchanged":
+                    _check(field not in confirmed or confirmed[field] == value, "STATE")
+                else:
+                    if field in confirmed and confirmed[field] != value:
+                        _check(marker >= revision, "STATE")
+                    if marker == revision:
+                        witnessed.add(field)
+                confirmed[field] = value
+        _check(_positive(o["revision"]) and o["revision"] == revision, "STATE")
+    _check(
+        s["revision"] == revision and (revision == 1 or revision in s["changed"].values()),
+        "STATE",
+    )
+    _check(all(v == 1 or f in witnessed for f, v in s["changed"].items()), "STATE")
+    _check(all(s["record"][f] == v for f, v in confirmed.items()), "STATE")
+
+
 def _authorize(d: Record, s: Record, g: Record) -> Record:
     _check(
         isinstance(s, dict)
@@ -96,7 +173,8 @@ def _authorize(d: Record, s: Record, g: Record) -> Record:
 
 def checkout(d: Record, s: Record, g: Record) -> Record:
     """Expose only the approved projection to the device."""
-    _authorize(d, s, g)
+    kind = _authorize(d, s, g)
+    _journal(d, s, kind["views"])
     return {
         "format": "fjell.checkout/1",
         **_context(s),
@@ -157,6 +235,18 @@ def reconcile(d: Record, s: Record, request: Record, g: Record, at: str) -> Reco
     changes = request["changes"]
     _check(changes and changes.keys() <= set(g["writable"]), "SCOPE")
     candidate = patch(d, s["record"], changes, g["writable"])
+    if len(s["receipts"]) == 4096:
+        _check(
+            any(
+                isinstance(r, dict)
+                and r.get("actor") == g["actor"]
+                and isinstance(r.get("edit"), dict)
+                and r["edit"].get("id") == request["id"]
+                for r in s["receipts"]
+            ),
+            "CAPACITY",
+        )
+    _journal(d, s, kind["views"])
     for receipt in s["receipts"]:
         if receipt["actor"] == g["actor"] and receipt["edit"]["id"] == request["id"]:
             _check(receipt["edit"] == request, "REUSED")
@@ -165,7 +255,6 @@ def reconcile(d: Record, s: Record, request: Record, g: Record, at: str) -> Reco
                 "outcome": deepcopy(receipt["outcome"]),
                 "replayed": True,
             }
-    _check(len(s["receipts"]) < 4096, "CAPACITY")
     conflicts = []
     for f in sorted(changes):
         related = {f} | {x for group in g.get("guards", []) if f in group for x in group}

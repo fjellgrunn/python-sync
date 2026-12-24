@@ -5,13 +5,13 @@ build-backend = "hatchling.build"
 [project]
 name = "fjell-sync"
 description = "Reconcile disconnected edits with authoritative revisions and explicit conflicts."
-version = "0.1.0a1"
+version = "0.1.0"
 requires-python = ">=3.11"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 dependencies = [
-  "fjell-schema @ git+https://github.com/fjellgrunn/python-schema@3af032b96839d52d0dbe310c178dacd2b6f655f7",
+  "fjell-schema @ git+https://github.com/fjellgrunn/python-schema@753e07854c97d16976d61db24fa3259d154c6f74",
 ]
 
 [project.urls]
@@ -33,7 +33,7 @@ packages = ["src/fjell_sync"]
 "fixtures" = "fjell_sync/guides/fixtures"
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "docs", "fixtures", "tests", "README.md", "AGENTS.md", "LICENSE"]
+include = ["src", "docs", "fixtures", "tests", "examples", "README.md", "AGENTS.md", "LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

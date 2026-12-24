@@ -139,3 +139,97 @@ def test_sqlite_race_and_disconnect(tmp_path):
         assert "next" not in r
         assert submit(file, d, op, grant, at) == r | {"replayed": True}
     assert fetch(file, d, grant)["revision"] == 2
+
+
+def test_reject_inconsistent_saved_receipts():
+    accepted = reconcile(d, s, request, grant, at)["next"]
+    for change in [
+        lambda rs: rs.clear(),
+        lambda rs: rs.append(deepcopy(rs[0])),
+        lambda rs: rs[0]["outcome"].update(revision=10),
+        lambda rs: rs[0]["outcome"].update(unrelated="extra data"),
+        lambda rs: rs[0]["edit"]["key"].update(pk=1),
+        lambda rs: rs[0]["outcome"].update(conflicts=["shirt"]),
+        lambda rs: rs[0]["outcome"].update(invalidated=["unknown"]),
+        lambda rs: rs[0]["edit"].update(changes={"shirt": 100}),
+        lambda rs: rs[0]["edit"].update(changes={"shirt": 12}),
+        lambda rs: rs.append(None),
+    ]:
+        damaged = deepcopy(accepted)
+        change(damaged["receipts"])
+        with pytest.raises(SyncError, match="STATE"):
+            reconcile(d, damaged, request, grant, at)
+        with pytest.raises(SyncError, match="STATE"):
+            checkout(d, damaged, grant)
+    assert reconcile(d, accepted, request, grant, at)["replayed"]
+    with pytest.raises(SyncError, match="STATE"):
+        checkout(d, accepted | {"changed": s["changed"]}, grant)
+
+
+def test_actor_is_part_of_operation_identity():
+    first = reconcile(d, s, request, grant, at)["next"]
+    other = grant | {"actor": "coach-2"}
+    second = reconcile(d, first, request, other, at)
+    assert not second["replayed"] and second["outcome"]["status"] == "conflict"
+    assert reconcile(d, second["next"], request, grant, at)["outcome"]["status"] == "applied"
+    assert reconcile(d, second["next"], request, other, at)["outcome"]["status"] == "conflict"
+
+
+def test_open_pre_release_decimal_domain_and_preserve_receipt(tmp_path):
+    path = tmp_path / "old.db"
+    from contextlib import closing
+
+    from fjell_schema import identity
+
+    authority = reconcile(d, s, request, grant, at)["next"]
+    authority["version"] = 1.0
+    legacy = json.dumps(
+        [d["name"], 1.0, grant["scope"], identity(grant["key"])],
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("CREATE TABLE fjell_authority(token TEXT PRIMARY KEY,state TEXT NOT NULL)")
+        db.execute("INSERT INTO fjell_authority VALUES(?,?)", (legacy, json.dumps(authority)))
+    assert fetch(path, d, grant)["revision"] == 2
+    with pytest.raises(sqlite3.IntegrityError):
+        create(path, d, grant["scope"], record)
+    assert submit(path, d, request, grant, at)["replayed"]
+    new = edit(fetch(path, d, grant), "new", {"shirt": 12})
+    assert submit(path, d, new, grant, at)["outcome"]["revision"] == 3
+    assert fetch(path, d, grant)["view"]["fields"]["shirt"] == 12
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("SELECT token FROM fjell_authority").fetchall() == [(legacy,)]
+
+
+def test_two_stored_versions_are_ambiguous(tmp_path):
+    from contextlib import closing
+
+    path = tmp_path / "two.db"
+    create(path, d, grant["scope"], record)
+    with closing(sqlite3.connect(path)) as db, db:
+        token, state = db.execute("SELECT token,state FROM fjell_authority").fetchone()
+        legacy = json.loads(token)
+        legacy[1] = float(legacy[1])
+        db.execute(
+            "INSERT INTO fjell_authority VALUES(?,?)",
+            (json.dumps(legacy, separators=(",", ":")), state),
+        )
+    with pytest.raises(SyncError, match="STATE"):
+        fetch(path, d, grant)
+    with pytest.raises(SyncError, match="STATE"):
+        submit(path, d, request, grant, at)
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("SELECT state FROM fjell_authority").fetchall() == [
+            (state,),
+            (state,),
+        ]
+
+
+def test_full_valid_journal_accepts_duplicate_only():
+    seed = edit(copy, "seed", {"shirt": record["shirt"]})
+    receipt = reconcile(d, s, seed, grant, at)["next"]["receipts"][0]
+    full = s | {"receipts": [receipt | {"edit": seed | {"id": f"id-{i}"}} for i in range(4096)]}
+    assert reconcile(d, full, seed | {"id": "id-4095"}, grant, at)["replayed"]
+    with pytest.raises(SyncError, match="CAPACITY"):
+        reconcile(d, full, request, grant, at)
