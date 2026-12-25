@@ -1,4 +1,10 @@
+[![Fjell Sync · Python. Reconcile offline changes.](https://raw.githubusercontent.com/fjellgrunn/.github/852d51c72c2be6148576036a765d66b113c54f45/art/python-sync.jpg)](https://getfjell.com/sync.html?language=python)
+
+[Field guide](https://getfjell.com/sync.html?language=python) · [Diagram](https://getfjell.com/diagrams.html?language=python#flow-sync) · [Connections](https://getfjell.com/architecture.html?language=python#part-sync) · [Playbook](https://github.com/fjellgrunn/python-sync/blob/a875816180acc2b40795b0e63a1c9c8ff5e8d57b/docs/playbooks.md) · [For agents](https://getfjell.com/agents.html)
+
 # Fjell Sync · Python
+
+> Reconcile offline edits. Replay a successful change once, then submit a competing change at the old revision.
 
 Let a disconnected device edit a projection without replacing a full record.
 A server rechecks the grant, chooses the revision, rejects stale changes and
