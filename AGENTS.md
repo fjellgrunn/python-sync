@@ -1,8 +1,16 @@
-# Using fjell-sync 0.1.0 with an agent
+# Using fjell-sync 0.2.0 with an agent
 
-A disconnected client edits what it saw. The authority must decide whether a grant and a base revision are still current.
+Use the [peer guide](docs/peers.md) for independently advancing build shards.
+Call `fjell_sync.peer.Replica.read` with a live host grant and exact required
+revisions. Let the host choose the issuer and provision the TLS channel.
+Check the synthetic two-process example. A Linux summary at a newer revision
+must withdraw its old IDs while retaining supported Mac IDs. On revoked
+access stop and expose no data. Keep snapshot exports out of diagnostics.
 
-**Read first.** Open [FJELL_AGENT.json](FJELL_AGENT.json) beside this file. Check `distribution` against the application before selecting `start`, `checkout`, `edit`, `reconcile`. Use a checked source revision and its lockfile. A version label alone does not establish registry availability.
+For an offline edit the authority decides whether a grant and a base revision
+are still current.
+
+**Read first.** Open [FJELL_AGENT.json](FJELL_AGENT.json) beside this file. Check `distribution` against the application before selecting `start`, `checkout`, `edit`, `reconcile`. Use a checked source revision and its pinned schema dependency. A version label alone does not establish registry availability.
 
 Pass the updated authority state back to reconciliation on retry. Test a replay with the same operation ID and a different payload, then a legitimate new operation against a stale base.
 
@@ -33,10 +41,13 @@ silently fill in missing fields or treat an unsupported guarantee as available.
    and the [shared conformance suite](https://github.com/fjellgrunn/conformance).
    Apply equivalent tests to each implementation. Keep prior fixtures versioned.
 3. Run the commands below from a clean checkout. Record failures, skips and
-   environment differences. Never publish as a side effect of testing.
+   environment differences. Use OpenSSL 3 and loopback for the peer tests.
+   Never publish as a side effect of testing.
 
 ```sh
+python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 ruff check src tests && ruff format --check src tests
 mypy src && python -m pytest && python examples/demo.py && python -m build
+python examples/peers.py
 ```

@@ -1,26 +1,48 @@
 [![Fjell Sync · Python. Reconcile offline changes.](https://raw.githubusercontent.com/fjellgrunn/.github/852d51c72c2be6148576036a765d66b113c54f45/art/python-sync.jpg)](https://getfjell.com/sync.html?language=python)
 
-[Field guide](https://getfjell.com/sync.html?language=python) · [Diagram](https://getfjell.com/diagrams.html?language=python#flow-sync) · [Connections](https://getfjell.com/architecture.html?language=python#part-sync) · [Playbook](https://github.com/fjellgrunn/python-sync/blob/a875816180acc2b40795b0e63a1c9c8ff5e8d57b/docs/playbooks.md) · [For agents](https://getfjell.com/agents.html)
+[Field guide](https://getfjell.com/sync.html?language=python) · [Diagram](https://getfjell.com/diagrams.html?language=python#flow-sync) · [Connections](https://getfjell.com/architecture.html?language=python#part-sync) · [Playbook](docs/playbooks.md) · [For agents](https://getfjell.com/agents.html)
 
 # Fjell Sync · Python
 
-> Reconcile offline edits. Replay a successful change once, then submit a competing change at the old revision.
+> Reconcile offline edits and read a build across independently advancing test shards.
 
 Let a disconnected device edit a projection without replacing a full record.
 A server rechecks the grant, chooses the revision, rejects stale changes and
 remembers the outcome of each operation. The same [offline sequence](fixtures/offline.json)
 is tested in all three languages.
 
-**Source release 0.1.0** · [Specification](https://github.com/fjellgrunn/specification) · [Conformance](https://github.com/fjellgrunn/conformance) · [Playbook](docs/playbooks.md) · [Agent guide](AGENTS.md) · [TypeScript](https://github.com/fjellgrunn/sync) · [Rust](https://github.com/fjellgrunn/rust-sync)
+**Source version 0.2.0** · [Specification](https://github.com/fjellgrunn/specification) · [Conformance](https://github.com/fjellgrunn/conformance) · [Playbook](docs/playbooks.md) · [Agent guide](AGENTS.md) · [TypeScript](https://github.com/fjellgrunn/sync) · [Rust](https://github.com/fjellgrunn/rust-sync)
+
+## Pull a build across peers
+
+[Peer guide and rollback](docs/peers.md) · [Two-process example](examples/peers.py) · [Build 84 fixture](fixtures/build-84.json)
+
+The optional `fjell_sync.peer` module evaluates an **exact** cut of disjoint
+owner snapshots. A Linux rerun can invalidate a test identity without changing
+the count. The Mac identity stays supported at its own revision. An in-memory
+replica and a SQLite replica can exchange only missing snapshots over mutual
+TLS. The host must authenticate and authorize the audience and assign each
+publisher its permitted partitions. No listener starts on import.
+
+```sh
+python examples/peers.py
+```
+
+The demo creates disposable certificates, opens a loopback listener and
+reopens the device store between seven reads. The first observed sum of three
+is incomplete. Later two failures in nine are confirmed before all identities
+arrive. Review the [agent playbook](agent/SKILL.md) for the expected gaps.
 
 ## Run locally
 
-Python 3.11+ and pip in a fresh virtual environment. Git is required for pinned source dependencies. Run at the repository root.
+Python 3.11+ and current pip in a fresh virtual environment. Git is required for pinned source dependencies. The test suite and peer demo use the OpenSSL 3 command line and local TCP loopback. Run at the repository root.
 
 ```sh
+python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 ruff check src tests && ruff format --check src tests
 mypy src && python -m pytest && python examples/demo.py && python -m build
+python examples/peers.py
 ```
 
 ```python
@@ -32,7 +54,7 @@ result = reconcile(d, state, request, grant, now)
 ```
 [Runnable example](examples/demo.py). For a local transactional store use
 `fjell_sync.sqlite.create`, `fetch` and `submit` with a dedicated SQLite file.
-[The concurrent test](tests/test_sync.py) opens separate connections.
+[The concurrent test](https://github.com/fjellgrunn/python-sync/blob/cc67a85a3551f283b4506501baa4347a18ea9051/tests/test_sync.py) opens separate connections.
 
 ## One authority per scoped record
 
@@ -66,7 +88,7 @@ amount, use strict mode or `guards: [["currency","amountMinor"]]`. Guards
 detect concurrent changes to any field in the specified group. They do not
 enforce application-specific invariants on a new value.
 
-This preview handles scalar patches to one existing, live Item. The server
+The edit API handles scalar patches to one existing, live Item. The server
 must process **all** updates through its revision protocol. It does not
 allow reparenting, creation, deletion, reference changes or cross-record
 transactions. Caller-provided timestamps use the profile's millisecond UTC
@@ -78,8 +100,7 @@ replay. On `STATE` stop and investigate the stored history. Recover from a
 verified backup. Do not reset the authority or drop a damaged receipt.
 These consistency checks cannot authenticate an untrusted journal.
 
-No automatic eviction, network delivery, background retry or device storage
-is assumed. Design retention and migration before deploying a durable service.
+The edit API assumes no automatic eviction, network delivery, background retry or device storage. Design retention and migration before deploying a durable service.
 
 [SQLite authority](https://github.com/fjellgrunn/python-sync/blob/main/src/fjell_sync/sqlite.py)
 shows the transaction boundary, including a durable reply on reconnect.
@@ -90,3 +111,5 @@ one authority. Inspect both histories separately before reconciling them.
 
 
 The synthetic Cup and Ledger records are adapted from [example-team](https://github.com/fjellgrunn/example-team/tree/785acd728d555d5a5e91841f5bb22b3ba64e72cc/fixtures) under Apache-2.0.
+
+The read fixture is reproduced from [fjellgrunn/conformance](https://github.com/fjellgrunn/conformance/blob/36abd6c9ae473c8739154ddcef70152aae141fa6/fixtures/fjell-adaptive-v1/read-1/build-84.json) under Apache-2.0.

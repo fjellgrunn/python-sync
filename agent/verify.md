@@ -1,20 +1,29 @@
-# Verify fjell-sync 0.1.0
+# Verify fjell-sync 0.2.0
 
 ## Reproduce from source
 
-[Baseline 0.1.0 at a875816180ac](https://github.com/fjellgrunn/python-sync/tree/a875816180acc2b40795b0e63a1c9c8ff5e8d57b) · [Evidence file](https://github.com/fjellgrunn/python-sync/blob/a875816180acc2b40795b0e63a1c9c8ff5e8d57b/tests/test_sync.py)
+[Baseline 0.2.0 at cc67a85a3551](https://github.com/fjellgrunn/python-sync/tree/cc67a85a3551f283b4506501baa4347a18ea9051) · [Evidence file](https://github.com/fjellgrunn/python-sync/blob/cc67a85a3551f283b4506501baa4347a18ea9051/tests/test_transport.py)
 
 Run source checks only from a clean, trusted checkout. An installed package may omit the test suite. Read the test file, fixtures, hooks and service requirements before running any commands. Installation may download dependencies and execute project build steps.
 
 Start in a fresh Python 3.11+ virtual environment with Git available. Read skipped-test reasons. A skipped service case gives no backend result.
 
 ```sh
+python -m pip install --upgrade pip
 python -m pip install -e '.[dev]'
 python -m pip check
-python -m pytest -q tests/test_sync.py
+python -m pytest -q
+python examples/peers.py
+python examples/demo.py
 ```
 
-## Test the consumer separately
+The transport evidence file has SHA-256 `875700e5da1f8bdb8468c9f670cb8565daea6a1bf06f61aaf1a56240c0ce0921`.
+The test suite and [example](../examples/peers.py) require OpenSSL 3 and a
+loopback TCP socket. The seven expected answers are in
+[the fixture](../fixtures/build-84.json). Verify exact authorized pages and
+late revocation. Never use the host-only synthetic export for real logs.
+
+## Test the edit consumer separately
 
 The following is a proposed application exercise. The linked source check covers one part of the problem. It cannot certify the consuming application.
 
