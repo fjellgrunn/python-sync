@@ -30,10 +30,15 @@ def _unique(pairs: list[tuple[str, Any]]) -> Record:
     return result
 
 
+def _parse_int(value: str) -> int:
+    _check(value != "-0", "INVALID")
+    return int(value)
+
+
 def _load(raw: bytes) -> Record:
     """Reject duplicates and non-object envelopes. Callers bound frame size."""
     try:
-        obj = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
+        obj = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique, parse_int=_parse_int)
     except (ValueError, RecursionError):
         raise SyncError("INVALID") from None
     if not isinstance(obj, dict):
@@ -55,7 +60,7 @@ def _requirements(required: Record, detail: bool) -> None:
     )
 
 
-def _validate(m: Record, *, markers: bool) -> None:
+def _validate(m: Record) -> None:
     _check(
         isinstance(m, dict)
         and m.get("view") == VIEW
@@ -65,11 +70,6 @@ def _validate(m: Record, *, markers: bool) -> None:
         and _revision(m.get("rev")),
         "INVALID",
     )
-    if markers:
-        for marker in ("deleted", "disputed"):
-            if m.keys() == _HEADER | {marker}:
-                _check(m[marker] is True, "INVALID")
-                return
     _check(
         m.keys() in (_FIELDS, _FIELDS | {"ids"})
         and type(m["total"]) is int
@@ -109,9 +109,7 @@ def _heads(items: Iterable[Record]) -> dict[str, list[Record]]:
     return {owner: _variants(reports) for owner, reports in heads.items()}
 
 
-def _result(
-    heads: dict[str, list[Record]], required: Record, detail: bool, *, exact: bool = False
-) -> Record:
+def _result(heads: dict[str, list[Record]], required: Record, detail: bool) -> Record:
     gaps: dict[str, str] = {}
     revisions: dict[str, int] = {}
     ids: dict[str, list[int]] = {}
@@ -123,12 +121,8 @@ def _result(
         reports = heads[owner]
         m = reports[0]
         revisions[owner] = m["rev"]
-        if exact and m["rev"] > required[owner]:
-            gaps[owner] = "unavailable-history"
-        elif len(reports) > 1 or "disputed" in m:
+        if len(reports) > 1:
             gaps[owner] = "disputed"
-        elif "deleted" in m:
-            gaps[owner] = "deleted"
         else:
             count += m["failed"]
             if m["rev"] < required[owner]:
@@ -157,5 +151,5 @@ def answer(messages: list[Record], required: Record, detail: bool) -> Record:
     _requirements(required, detail)
     _check(isinstance(messages, list) and len(messages) <= MAX_BATCH, "INVALID")
     for m in messages:
-        _validate(m, markers=False)
+        _validate(m)
     return _result(_heads(messages), required, detail)

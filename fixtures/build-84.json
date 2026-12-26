@@ -1,0 +1,53 @@
+{
+  "profile": "fjell-adaptive-v1/read-1",
+  "view": "failed-tests/1",
+  "scope": {
+    "schema":"ci/1", "policy":"visible/1", "audience":"test-1",
+    "key":{"kt":"build","pk":84}, "filters":{}, "order":["shard","id"]
+  },
+  "owners":["linux","mac","win"],
+  "steps":[
+    {
+      "name":"stale and missing",
+      "send":[{"shard":"linux","rev":1,"failed":1,"total":3,"ids":[0]},{"shard":"mac","rev":1,"failed":2,"total":3}],
+      "required":{"linux":2,"mac":2,"win":1},
+      "expected":{"observedCount":3,"confirmedCount":null,"confirmedTotal":null,"ids":[],"gaps":[["linux","outdated"],["mac","outdated"],["win","missing"]]}
+    },
+    {
+      "name":"count before detail",
+      "send":[{"shard":"linux","rev":2,"failed":1,"total":3,"ids":[1]},{"shard":"mac","rev":2,"failed":1,"total":3},{"shard":"win","rev":1,"failed":0,"total":3,"ids":[]}],
+      "required":{"linux":2,"mac":2,"win":1},
+      "expected":{"observedCount":2,"confirmedCount":2,"confirmedTotal":9,"ids":[["linux",1]],"gaps":[["mac","insufficient-detail"]]}
+    },
+    {
+      "name":"detail complete",
+      "send":[{"shard":"mac","rev":2,"failed":1,"total":3,"ids":[2]}],
+      "required":{"linux":2,"mac":2,"win":1},
+      "expected":{"observedCount":2,"confirmedCount":2,"confirmedTotal":9,"ids":[["linux",1],["mac",2]],"gaps":[]}
+    },
+    {
+      "name":"new cut withdraws support",
+      "send":[{"shard":"linux","rev":3,"failed":1,"total":3}],
+      "required":{"linux":3,"mac":2,"win":1},
+      "expected":{"observedCount":2,"confirmedCount":2,"confirmedTotal":9,"ids":[["mac",2]],"gaps":[["linux","insufficient-detail"]]}
+    },
+    {
+      "name":"new detail and stale replay",
+      "send":[{"shard":"linux","rev":3,"failed":1,"total":3,"ids":[0]},{"shard":"linux","rev":2,"failed":1,"total":3,"ids":[1]},{"shard":"mac","rev":1,"failed":2,"total":3,"ids":[0,2]}],
+      "required":{"linux":3,"mac":2,"win":1},
+      "expected":{"observedCount":2,"confirmedCount":2,"confirmedTotal":9,"ids":[["linux",0],["mac",2]],"gaps":[]}
+    },
+    {
+      "name":"unavailable history",
+      "send":[],
+      "required":{"linux":2,"mac":2,"win":1},
+      "expected":{"observedCount":1,"confirmedCount":null,"confirmedTotal":null,"ids":[["mac",2]],"gaps":[["linux","unavailable-history"]]}
+    },
+    {
+      "name":"same revision conflict",
+      "send":[{"shard":"linux","rev":3,"failed":1,"total":3,"ids":[1]},{"shard":"linux","rev":3,"failed":1,"total":3,"ids":[0]}],
+      "required":{"linux":3,"mac":2,"win":1},
+      "expected":{"observedCount":1,"confirmedCount":null,"confirmedTotal":null,"ids":[["mac",2]],"gaps":[["linux","disputed"]]}
+    }
+  ]
+}
