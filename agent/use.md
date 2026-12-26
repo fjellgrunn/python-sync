@@ -1,4 +1,12 @@
-# Offline edits in Python · fjell-sync 0.1.0
+# Offline edits and peer reads in Python · fjell-sync 0.2.0
+
+Start at [the peer guide](../docs/peers.md) when an application needs an exact
+answer from multiple owners. Use `fjell_sync.peer.Replica` and
+`fjell_sync.transport.Channel` through a trusted host. Check the authorized
+audience, parent order, policy, required cut and disclosure level. Only
+current undisputed owners support IDs. Keep all customer records private.
+
+## Offline edits
 
 A disconnected client edits what it saw. The authority must decide whether a grant and a base revision are still current.
 
@@ -10,9 +18,9 @@ Persist the outcome and record consistently in the host. An in-memory replay tes
 
 ## Locate the implementation
 
-In a wheel use the package's guides directory. In a source checkout start at the repository root. Verify the distribution with importlib.metadata before importing application code. The expected entry in the distributed project is `fjell_sync/guides/AGENTS.md`. If an older artifact has no guide, compare the version and revision with the [reference checkout](https://github.com/fjellgrunn/python-sync/tree/a875816180acc2b40795b0e63a1c9c8ff5e8d57b). Use the matching guide as an external reference.
+In a wheel use the package's guides directory. In a source checkout start at the repository root. Verify the distribution with importlib.metadata before importing application code. The expected entry in the distributed project is `fjell_sync/guides/AGENTS.md`. If an older artifact has no guide, compare the version and revision with the [reference checkout](https://github.com/fjellgrunn/python-sync/tree/cc67a85a3551f283b4506501baa4347a18ea9051). Use the matching guide as an external reference.
 
-Use a checked source revision and its lockfile. A version label alone does not establish registry availability.
+Use a checked source revision and its pinned schema dependency. A version label alone does not establish registry availability.
 
 ## Start with the public surface
 
@@ -20,7 +28,7 @@ Use a checked source revision and its lockfile. A version label alone does not e
 
 Pass the updated authority state back to reconciliation on retry. Test a replay with the same operation ID and a different payload, then a legitimate new operation against a stale base.
 
-Find the relevant definitions in [the source map](api.md). Inspect [the source example or test](https://github.com/fjellgrunn/python-sync/blob/a875816180acc2b40795b0e63a1c9c8ff5e8d57b/tests/test_sync.py) for concrete argument shapes. Confirm imports with the package's own exports. Avoid paths inside an implementation just because an example can reach them from its source checkout.
+Find the relevant definitions in [the source map](api.md). Inspect [the source example or test](https://github.com/fjellgrunn/python-sync/blob/cc67a85a3551f283b4506501baa4347a18ea9051/tests/test_sync.py) for concrete argument shapes. Confirm imports with the package's own exports. Avoid paths inside an implementation just because an example can reach them from its source checkout.
 
 ## Ask for a bounded change
 
