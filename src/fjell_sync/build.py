@@ -35,10 +35,20 @@ def _parse_int(value: str) -> int:
     return int(value)
 
 
+def _reject_float(value: str) -> int:
+    raise SyncError("INVALID")
+
+
 def _load(raw: bytes) -> Record:
     """Reject duplicates and non-object envelopes. Callers bound frame size."""
     try:
-        obj = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique, parse_int=_parse_int)
+        obj = json.loads(
+            raw.decode("utf-8"),
+            object_pairs_hook=_unique,
+            parse_int=_parse_int,
+            parse_float=_reject_float,
+            parse_constant=_reject_float,
+        )
     except (ValueError, RecursionError):
         raise SyncError("INVALID") from None
     if not isinstance(obj, dict):

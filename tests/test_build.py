@@ -164,6 +164,9 @@ def test_validate_message(changes):
 def test_consumer_boundaries():
     good = {"messages": base(), "required": REQUIRED, "detail": True}
     invalid = [
+        b"[1.0]",
+        b'{"raw":NaN}',
+        b'{"raw":-0}',
         b"{",
         b'{"detail":false,"detail":true,"messages":[],"required":{"linux":2,"mac":2,"win":1}}',
         b"[" * 1500 + b"]" * 1500,
