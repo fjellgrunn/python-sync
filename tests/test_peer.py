@@ -212,15 +212,12 @@ def test_malformed_atomic_rejection(change):
     assert peer.snapshots() == []
 
 
-@pytest.mark.parametrize("failed", [0, 9007199254740991])
-def test_overflow_rejected(failed):
+@pytest.mark.parametrize("total", [4097, 9007199254740991])
+def test_oversize_count_rejected_before_addition(total):
     peer = Replica(SCOPE, ["linux", "mac"], lambda: True)
-    for owner in ("linux", "mac"):
-        peer.accept(
-            owner, [{"shard": owner, "rev": 1, "failed": failed, "total": 9007199254740991}]
-        )
-    with pytest.raises(SyncError, match="^OVERFLOW$"):
-        peer.read(VIEW, SCOPE, {"linux": 1, "mac": 1}, "count")
+    with pytest.raises(SyncError, match="^INVALID$"):
+        peer.accept("linux", [{"shard": "linux", "rev": 1, "failed": 0, "total": total}])
+    assert peer.snapshots() == []
 
 
 def test_invalid_config_missing_or_corrupt_state(tmp_path):
@@ -258,3 +255,49 @@ def test_concurrent_corrections_are_durable(tmp_path):
     peers[2].accept("linux", [{**row, "rev": 3}])
     peers[0].accept("linux", [row])
     assert peers[1].snapshots(detail=True) == [{"view": VIEW, "build": 84, **row, "rev": 3}]
+
+
+def test_portable_parent_kinds_labels_and_owner_names():
+    for loc in (
+        [{"kt": "build", "lk": 0}],
+        [{"kt": "team", "lk": 1}, {"kt": "team", "lk": 0}],
+        [{"kt": "constructor", "lk": 0}],
+        [{"kt": "0team", "lk": "0"}],
+    ):
+        with pytest.raises(SyncError, match="^INVALID$"):
+            Replica({**SCOPE, "key": {**SCOPE["key"], "loc": loc}}, OWNERS, lambda: True)
+    for audience in ("", "a" * 257, "a\0b", "\ud800"):
+        with pytest.raises(SyncError, match="^INVALID$"):
+            Replica({**SCOPE, "audience": audience}, OWNERS, lambda: True)
+    scope = {**SCOPE, "audience": "målgruppe 2"}
+    names = ["constructor", "3", "A", "toString"]
+    peer = Replica(scope, names, lambda: True, ids=True, page_size=3)
+    for owner in names:
+        peer.accept(owner, [{"shard": owner, "rev": 1, "failed": 2, "total": 2, "ids": [0, 1]}])
+    cut = dict.fromkeys(names, 1)
+    cursor = None
+    ids = []
+    for _ in range(3):
+        page = peer.read(VIEW, scope, cut, "ids", cursor)
+        ids.extend(page["answer"]["ids"])
+        assert page["answer"]["confirmedCount"] == 8
+        cursor = page.get("next")
+    assert cursor is None
+    assert ids == [[owner, i] for owner in sorted(names) for i in (0, 1)]
+
+
+def test_policy_error_and_close_during_check_are_content_free():
+    def broken():
+        raise RuntimeError("never echo policy diagnostics")
+
+    peer = Replica(SCOPE, OWNERS, broken)
+    with pytest.raises(SyncError, match="^DENIED$"):
+        peer.read(VIEW, SCOPE, {"linux": 1}, "count")
+
+    def closing_policy():
+        closing_peer.close()
+        return True
+
+    closing_peer = Replica(SCOPE, OWNERS, closing_policy)
+    with pytest.raises(SyncError, match="^DENIED$"):
+        closing_peer.snapshots()

@@ -18,7 +18,7 @@ from fjell_schema import Record
 
 from . import SyncError
 from .build import VIEW, _dump, _load, _revision
-from .peer import PROFILE, Replica, _allowed, _digest, _project, _valid
+from .peer import PROFILE, Replica, _allowed, _authorized, _digest, _project, _valid
 
 _FORMAT = "fjell.peer/read-1"
 _MAX_FRAME = 128 * 1024
@@ -47,7 +47,7 @@ class Source:
 
     def _check(self, replica: Replica, detail: str) -> None:
         _allowed(
-            self.authorize() is True
+            _authorized(self.authorize)
             and (detail != "ids" or self.ids is True)
             and isinstance(self.issuers, tuple)
             and self.issuers
@@ -236,6 +236,16 @@ def _apply(replica: Replica, source: Source, request: Record, reply: Record) -> 
     replica._ingest(source.issuers, batch, forwarded=True, ids=binding["detail"] == "ids")
 
 
+def _resolve(lookup: Callable[[str], Offer | None], reader: str) -> Offer:
+    try:
+        offer = lookup(reader)
+    except Exception:
+        raise SyncError("DENIED") from None
+    if not isinstance(offer, Offer):
+        raise SyncError("DENIED")
+    return offer
+
+
 class Channel:
     """TLS 1.3 mutual authentication with a private trust root and peer pins."""
 
@@ -267,13 +277,20 @@ class Channel:
                     try:
                         reader = _pin(sock)
                         request, _ = _receive(sock, deadline)
-                        offer = lookup(reader)
-                        if offer is None:
-                            raise SyncError("DENIED")
-                        reply = _response(offer, reader, request)
-                    except SyncError as error:
-                        reason = "stale-cursor" if error.code == "STALE_CURSOR" else "denied"
-                        reply = {"error": reason}
+                        offer = _resolve(lookup, reader)
+                        try:
+                            reply = _response(offer, reader, request)
+                        except SyncError as error:
+                            if error.code != "STALE_CURSOR":
+                                raise
+                            reply = {"error": "stale-cursor"}
+                        # Revocation or changing the grant during preparation
+                        # suppresses even the presence of a stale cursor.
+                        offer.replica._check_live()
+                        current = _resolve(lookup, reader)
+                        _allowed(current.replica is offer.replica and current.ids is offer.ids)
+                    except SyncError:
+                        reply = {"error": "denied"}
                     _send(sock, reply, deadline)
                     return "error" not in reply
             except OSError:

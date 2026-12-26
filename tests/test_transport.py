@@ -251,29 +251,29 @@ def test_interrupted_reply_does_not_apply_partial_state(links):
 
 
 def test_bound_frame_size_not_just_owner_count(links):
-    largest = (2**53 - 1) // 4
-    ids = list(range(largest - 4096, largest))
-    publisher = Replica(SCOPE, OWNERS, lambda: True, ids=True)
-    mobile = Replica(SCOPE, OWNERS, lambda: True, ids=True)
-    for owner in OWNERS:
+    owners = [f"shard{i}" for i in range(8)]
+    cut = dict.fromkeys(owners, 1)
+    publisher = Replica(SCOPE, owners, lambda: True, ids=True)
+    mobile = Replica(SCOPE, owners, lambda: True, ids=True)
+    for owner in owners:
         publisher.accept(
             owner,
             [
                 {
                     "shard": owner,
-                    "rev": CUT[owner],
-                    "total": largest,
-                    "failed": len(ids),
-                    "ids": ids,
+                    "rev": 1,
+                    "total": 4096,
+                    "failed": 4096,
+                    "ids": list(range(4096)),
                 }
             ],
         )
-    resume = None
-    for i in range(3):
-        result = exchange(links, publisher, mobile, cursor=resume)
-        assert result.received_bytes <= 128 * 1024 + 4 and result.received == 1
-        resume = result.next
-        assert (resume is None) == (i == 2)
+    first = exchange(links, publisher, mobile, cut=cut, issuers=tuple(owners))
+    assert 0 < first.received < 8 and first.received_bytes <= 128 * 1024 + 4
+    assert first.next
+    last = exchange(links, publisher, mobile, cut=cut, issuers=tuple(owners), cursor=first.next)
+    assert last.next is None and last.received + first.received == 8
+    assert mobile.read(VIEW, SCOPE, cut, "count")["answer"]["confirmedTotal"] == 8 * 4096
 
 
 def test_client_denies_mismatched_response_before_commit(links):
@@ -364,3 +364,40 @@ def test_1024_partitions_over_mutual_tls(links):
             assert serving.result(timeout=10), mask
             assert result.next is None, mask
             assert right.read(VIEW, SCOPE, CUT, "ids")["answer"] == EXPECTED, mask
+
+
+@pytest.mark.parametrize("outcome", ["revoked", "downgraded", "policy-error", "replaced"])
+def test_grant_change_during_request_discloses_nothing(links, outcome):
+    tx, rx, origin_id, reader_id = links
+    origin = populated()
+    mobile = Replica(SCOPE, OWNERS, lambda: True, ids=True)
+    decisions = []
+
+    def lookup(certificate):
+        assert certificate == reader_id
+        decisions.append(certificate)
+        if len(decisions) == 1:
+            return Offer(origin, ids=True)
+        if outcome == "policy-error":
+            raise RuntimeError("private detail")
+        if outcome == "replaced":
+            return Offer(populated(), ids=True)
+        if outcome == "downgraded":
+            return Offer(origin, ids=False)
+        return None
+
+    with socket.create_server(("127.0.0.1", 0)) as listener, ThreadPoolExecutor() as pool:
+        listener.settimeout(5)
+        source = Source(
+            listener.getsockname(),
+            "localhost",
+            origin_id,
+            tuple(OWNERS),
+            lambda: True,
+            ids=True,
+        )
+        serving = pool.submit(tx.serve_once, listener, lookup)
+        with pytest.raises(SyncError, match="^DENIED$"):
+            rx.pull(mobile, source, CUT, "ids")
+        assert not serving.result(timeout=10)
+    assert len(decisions) == 2 and mobile.snapshots() == []

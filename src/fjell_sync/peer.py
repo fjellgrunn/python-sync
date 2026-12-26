@@ -18,18 +18,35 @@ from threading import RLock
 
 from fjell_schema import Invalid, Record, identity
 
-from . import SyncError, _check, _token
+from . import SyncError, _check
 from .build import MAX_BATCH, VIEW, _dump, _load, _revision
 
 PROFILE = "fjell-adaptive-v1/read-1"
-_MAX = 9007199254740991
-_MAX_IDS = 4096
+# At most 64 x 4096 observations. Both sums stay within the portable
+# integer range before addition, including count-only snapshots.
+_MAX_TOTAL = 4096
 _OWNER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
 _FIELDS = {"shard", "rev", "failed", "total"}
 
 
 def _allowed(ok: object) -> None:
     _check(ok, "DENIED")
+
+
+def _authorized(check: Callable[[], bool]) -> bool:
+    try:
+        return check() is True
+    except Exception:
+        # An unavailable policy service must never leak its diagnostics.
+        return False
+
+
+def _label(value: object) -> bool:
+    return (
+        isinstance(value, str)
+        and 0 < len(value) <= 256
+        and not re.search(r"[\x00\ud800-\udfff]", value)
+    )
 
 
 def _valid(ok: object) -> None:
@@ -44,7 +61,7 @@ def _scope(scope: Record) -> None:
     _valid(
         isinstance(scope, dict)
         and scope.keys() == {"audience", "policy", "schema", "key", "filters", "order"}
-        and all(_token(scope[k]) for k in ("audience", "policy", "schema"))
+        and all(_label(scope[k]) for k in ("audience", "policy", "schema"))
         and scope["filters"] == {}
         and scope["order"] == ["shard", "id"]
     )
@@ -53,8 +70,10 @@ def _scope(scope: Record) -> None:
         identity(key)
     except Invalid:
         raise SyncError("INVALID") from None
+    kinds = [key["kt"], *(parent["kt"] for parent in key.get("loc", []))]
     _valid(
         key["kt"] == "build"
+        and len(kinds) == len(set(kinds))
         and type(key["pk"]) in (int, str)
         and all(type(parent["lk"]) in (int, str) for parent in key.get("loc", []))
     )
@@ -73,14 +92,14 @@ def _row(row: Record, *, forwarded: bool, ids: bool) -> None:
         row.keys() in (_FIELDS, _FIELDS | {"ids"})
         and type(row["failed"]) is int
         and type(row["total"]) is int
-        and 0 <= row["failed"] <= row["total"] <= _MAX
+        and 0 <= row["failed"] <= row["total"] <= _MAX_TOTAL
     )
     if "ids" in row:
         _allowed(ids)
         detail = row["ids"]
         _valid(
             isinstance(detail, list)
-            and len(detail) == row["failed"] <= _MAX_IDS
+            and len(detail) == row["failed"]
             and all(type(i) is int and 0 <= i < row["total"] for i in detail)
             and sorted(set(detail)) == detail
         )
@@ -106,8 +125,10 @@ def _project(row: Record, ids: bool) -> Record:
     return {k: v for k, v in row.items() if ids or k != "ids"}
 
 
-def _evaluate(heads: Record, required: Record, ids: bool) -> Record:
-    count = total = 0
+def _evaluate(
+    heads: Record, required: Record, ids: bool, offset: int, end: int
+) -> tuple[Record, bool]:
+    count = total = seen = 0
     gaps = []
     supported: list[list[str | int]] = []
     complete = True
@@ -122,18 +143,19 @@ def _evaluate(heads: Record, required: Record, ids: bool) -> Record:
         elif "disputed" in row:
             reason = "disputed"
         else:
-            _check(count <= _MAX - row["failed"], "OVERFLOW")
             count += row["failed"]
             if row["rev"] < target:
                 reason = "outdated"
             else:
-                _check(total <= _MAX - row["total"], "OVERFLOW")
                 total += row["total"]
                 if ids:
                     if "ids" not in row:
                         reason = "insufficient-detail"
                     else:
-                        supported.extend([owner, i] for i in row["ids"])
+                        start = max(0, offset - seen)
+                        stop = max(0, end - seen)
+                        supported.extend([owner, i] for i in row["ids"][start:stop])
+                        seen += len(row["ids"])
         if reason:
             gaps.append([owner, reason])
             if reason != "insufficient-detail":
@@ -146,7 +168,7 @@ def _evaluate(heads: Record, required: Record, ids: bool) -> Record:
     }
     if ids:
         result["ids"] = supported
-    return result
+    return result, seen > end
 
 
 class Replica:
@@ -176,7 +198,7 @@ class Replica:
             and type(ids) is bool
             and callable(authorize)
             and type(page_size) is int
-            and 1 <= page_size <= _MAX_IDS
+            and 1 <= page_size <= _MAX_TOTAL
         )
         self._scope = deepcopy(scope)
         self._owners = tuple(sorted(owners))
@@ -202,7 +224,7 @@ class Replica:
                 )
 
     def _check_live(self) -> None:
-        _allowed(not self._closed and self._authorize() is True)
+        _allowed(not self._closed and _authorized(self._authorize) and not self._closed)
 
     def close(self) -> None:
         """Revoke this instance and all its cursors. Durable data remains private."""
@@ -235,8 +257,8 @@ class Replica:
             if self._path is None:
                 state = deepcopy(self._state)
                 yield state
+                self._check_live()
                 if write:
-                    self._check_live()
                     self._state = state
                 return
             with closing(sqlite3.connect(self._path)) as db, db:
@@ -249,8 +271,8 @@ class Replica:
                     raise SyncError("STATE")
                 state = self._restore(row[0])
                 yield state
+                self._check_live()
                 if write:
-                    self._check_live()
                     data = _dump(state).encode()
                     if data != row[0]:
                         db.execute(
@@ -347,11 +369,11 @@ class Replica:
             self._check_floor(state, binding["required"])
             generation = _digest(["read", binding, state])
             offset = self._resume(cursor, generation) if cursor is not None else 0
-            result = _evaluate(state["heads"], binding["required"], detail == "ids")
+            end = offset + self._page_size
+            result, more = _evaluate(
+                state["heads"], binding["required"], detail == "ids", offset, end
+            )
             page: Record = {"binding": binding, "answer": result}
-            if "ids" in result:
-                end = offset + self._page_size
-                if end < len(result["ids"]):
-                    page["next"] = self._cursor(generation, end)
-                result["ids"] = result["ids"][offset:end]
+            if more:
+                page["next"] = self._cursor(generation, end)
             return page
