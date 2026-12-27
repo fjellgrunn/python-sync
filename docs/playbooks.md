@@ -1,10 +1,7 @@
 # Fjell Sync playbook · Python
 
-1. Start from the Cup registration with local ID zero. Disconnect two clients
-   at revision one. Accept a shirt change, deliver it twice and check a
-   single revision increment. The second client must see a conflict.
-2. Allow a position change in disjoint mode. Preserve shirt, player reference,
-   parent keys and the hidden end date. Test a change away and back.
+1. Start two clients from the same record at revision one. Submit one field change twice with the same operation ID. Require one revision increment. A competing edit based on the old revision should conflict.
+2. In disjoint mode, change a second field. Keep the first change, reference keys, parent locations and hidden fields intact. Test an intervening change that was later reversed.
 3. Revoke write access before replay. The receipt must not grant permission.
    Change the tenant or parent and expect rejection.
 4. Simulate a disconnect after server commit. Resend the identical envelope.
