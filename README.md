@@ -1,19 +1,30 @@
-[![Fjell Sync · Python. Reconcile offline changes.](https://raw.githubusercontent.com/fjellgrunn/.github/852d51c72c2be6148576036a765d66b113c54f45/art/python-sync.jpg)](https://getfjell.com/sync.html?language=python)
+# fjell-sync · Python
 
-[Field guide](https://getfjell.com/sync.html?language=python) · [Diagram](https://getfjell.com/diagrams.html?language=python#flow-sync) · [Connections](https://getfjell.com/architecture.html?language=python#part-sync) · [Playbook](docs/playbooks.md) · [For agents](https://getfjell.com/agents.html)
+Check out a permitted view and submit a patch with its base revision. Reconciliation distinguishes an exact retry from a conflicting edit.
 
-# Fjell Sync · Python
+[Source release 0.2.0](https://github.com/fjellgrunn/python-sync/tree/1326dee37323bbfff2b78935e500c73cffadbc53) · [Tests](tests) · [Integration checks](docs/playbooks.md)
 
-> Reconcile offline edits and read a build across independently advancing test shards.
+## Reconcile two edits
 
-Let a disconnected device edit a projection without replacing a full record.
-A server rechecks the grant, chooses the revision, rejects stale changes and
-remembers the outcome of each operation. The same [offline sequence](fixtures/offline.json)
-is tested in all three languages.
+Two clients read the same revision. Accept a permitted change from one client and replay it with its original operation ID. The revision should advance once. Check the other client’s older revision before applying its patch.
+
+**Public API** · `start`, `checkout`, `edit`, `reconcile`
+
+## Install in an application
+
+Use Python 3.11 or later with Git. Run this in a virtual environment.
+
+```sh
+python -m pip install 'fjell-sync @ git+https://github.com/fjellgrunn/python-sync@1326dee37323bbfff2b78935e500c73cffadbc53'
+```
+
+This command installs `0.2.0`. The [portable comparison](https://getfjell.com/sync.html?language=python) also covers the original [`0.1.0` release](https://github.com/fjellgrunn/python-sync/tree/a875816180acc2b40795b0e63a1c9c8ff5e8d57b). Its examples use the earlier dependency set.
+
+[API reference](https://getfjell.com/sync.html?language=python) · [Diagram](https://getfjell.com/diagrams.html?language=python#flow-sync) · [Dependencies](https://getfjell.com/architecture.html?language=python#part-sync)
 
 **Source version 0.2.0** · [Specification](https://github.com/fjellgrunn/specification) · [Conformance](https://github.com/fjellgrunn/conformance) · [Playbook](docs/playbooks.md) · [Agent guide](AGENTS.md) · [TypeScript](https://github.com/fjellgrunn/sync) · [Rust](https://github.com/fjellgrunn/rust-sync)
 
-## Pull a build across peers
+## Exchange authorized snapshots
 
 [Peer guide and rollback](docs/peers.md) · [Two-process example](examples/peers.py) · [Build 84 fixture](fixtures/build-84.json)
 
@@ -107,8 +118,6 @@ shows the transaction boundary, including a durable reply on reconnect.
 It reads both legacy `1.0` and canonical `1` domain version keys, preserves
 the stored key for updates and rejects a database containing both forms for
 one authority. Inspect both histories separately before reconciling them.
-
-
 
 The synthetic Cup and Ledger records are adapted from [example-team](https://github.com/fjellgrunn/example-team/tree/785acd728d555d5a5e91841f5bb22b3ba64e72cc/fixtures) under Apache-2.0.
 

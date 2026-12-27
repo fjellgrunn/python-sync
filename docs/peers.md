@@ -5,7 +5,7 @@ answers a question about a specific revision at each owner. A cut has no
 simultaneity guarantee. This implementation retains only the newest complete
 snapshot per owner. It supports disjoint test partitions. A test belongs to
 a build and a shard, so Linux test 0 and Mac test 0 are different tests.
-Overlapping player sets or cross-owner eligibility joins need a separate view.
+Use a separate view when several owners can refer to the same record or a join determines eligibility.
 
 ## Run the synthetic example
 
